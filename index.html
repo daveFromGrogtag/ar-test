@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html>
+  <head>
+    <title>AR.js Marker Tracking Example</title>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/gh/AR-js-org/AR.js/three.js/build/ar-threex.min.js"></script>
+    <style>
+      body { margin: 0; overflow: hidden; }
+      canvas { display: block; }
+    </style>
+  </head>
+  <body>
+    <script>
+      // Basic Three.js setup
+      let scene, camera, renderer, arSource, arContext, markerControls;
+      init();
+      animate();
+
+      function init() {
+        scene = new THREE.Scene();
+
+        camera = new THREE.Camera();
+        scene.add(camera);
+
+        renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        renderer.domElement.style.position = "absolute";
+        renderer.domElement.style.top = "0px";
+        renderer.domElement.style.left = "0px";
+        document.body.appendChild(renderer.domElement);
+
+        // Setup AR.js source
+        arSource = new THREEx.ArToolkitSource({ sourceType: 'webcam' });
+        arSource.init(() => setTimeout(() => onResize(), 2000));
+
+        window.addEventListener('resize', () => onResize());
+
+        // Setup AR.js context
+        arContext = new THREEx.ArToolkitContext({
+          cameraParametersUrl: './camera_para.dat',
+          detectionMode: 'mono'
+        });
+
+        arContext.init(() => {
+          camera.projectionMatrix.copy(arContext.getProjectionMatrix());
+        });
+
+        // Setup marker controls
+        markerControls = new THREEx.ArMarkerControls(arContext, camera, {
+          type: 'pattern',
+          patternUrl: 'https://raw.githubusercontent.com/jeromeetienne/AR.js/master/three.js/examples/marker-training/examples/pattern-files/pattern-hiro.patt',
+          changeMatrixMode: 'cameraTransformMatrix'
+        });
+        scene.visible = false;
+
+                // Lighting
+        const ambient = new THREE.AmbientLight(0xffffff, 0.5);
+        scene.add(ambient);
+
+        const directional = new THREE.DirectionalLight(0xffffff, 0.8);
+        directional.position.set(0, 1, 1).normalize();
+        scene.add(directional);
+
+        // Add a square (plane) that will sit on the marker
+        let geometry = new THREE.BoxGeometry(1, 1, 1);
+        let material = new THREE.MeshBasicMaterial({ color: 0xff0000, side: THREE.DoubleSide });
+        let square = new THREE.Mesh(geometry, material);
+        square.rotation.x = -Math.PI / 2; // lie flat on marker
+        scene.add(square);
+      }
+
+      function onResize() {
+        arSource.onResize();
+        arSource.copySizeTo(renderer.domElement);
+        if (arContext.arController !== null) {
+          arSource.copySizeTo(arContext.arController.canvas);
+        }
+      }
+
+      function animate() {
+        requestAnimationFrame(animate);
+        if (arSource.ready) {
+          arContext.update(arSource.domElement);
+          scene.visible = camera.visible;
+        }
+        renderer.render(scene, camera);
+      }
+    </script>
+  </body>
+</html>
